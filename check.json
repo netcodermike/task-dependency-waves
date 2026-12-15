@@ -97,6 +97,51 @@
         }
       },
       "error": "nonblank name"
+    },
+    {
+      "input": [
+        {
+          "tasks": {
+            "Draft": [],
+            "Research": [],
+            "Review": [
+              "Draft",
+              "Research"
+            ],
+            "Publish": [
+              "Review"
+            ]
+          }
+        }
+      ],
+      "error": "Input must be a JSON object"
+    },
+    {
+      "input": {
+        "tasks": {
+          "Count": [
+            "Keys"
+          ],
+          "Keys": [
+            "2026-11-01T00:00:00Z"
+          ],
+          "2026-11-01T00:00:00Z": []
+        }
+      },
+      "expected": {
+        "waves": [
+          [
+            "2026-11-01T00:00:00Z"
+          ],
+          [
+            "Keys"
+          ],
+          [
+            "Count"
+          ]
+        ],
+        "peakConcurrency": 1
+      }
     }
   ]
 }

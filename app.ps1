@@ -3,17 +3,20 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 function Invoke-Analysis($data) {
     $tasks = $data['tasks']
-    if ($tasks -isnot [System.Collections.IDictionary] -or $tasks.Count -eq 0) { throw 'Enter a nonempty task map' }
+    if ($tasks -isnot [System.Collections.IDictionary] -or $tasks.psbase.Count -eq 0) {
+        throw 'Enter a nonempty task map'
+    }
+    $taskNames = $tasks.psbase.Keys
     $counts = [System.Collections.Generic.Dictionary[string,int]]::new([StringComparer]::Ordinal)
     $dependents = [System.Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
-    foreach ($task in $tasks.Keys) {
+    foreach ($task in $taskNames) {
         if ([string]::IsNullOrWhiteSpace($task) -or $tasks[$task] -isnot [array]) {
             throw 'Every task needs a nonblank name and an array of prerequisites'
         }
         $counts.Add($task, 0)
         $dependents.Add($task, [System.Collections.Generic.List[string]]::new())
     }
-    foreach ($task in $tasks.Keys) {
+    foreach ($task in $taskNames) {
         $prerequisites = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
         foreach ($dependency in $tasks[$task]) {
             if ($dependency -isnot [string] -or !$counts.ContainsKey($dependency)) {
@@ -24,7 +27,7 @@ function Invoke-Analysis($data) {
         $counts[$task] = $prerequisites.Count
     }
     $ready = [System.Collections.Generic.List[string]]::new()
-    foreach ($task in $tasks.Keys) {
+    foreach ($task in $taskNames) {
         if ($counts[$task] -eq 0) { $ready.Add($task) }
     }
     $waves = [System.Collections.Generic.List[object]]::new()
@@ -43,15 +46,17 @@ function Invoke-Analysis($data) {
             }
         }
     }
-    if ($executionOrder.Count -ne $counts.Count) {
-        $blocked = @($tasks.Keys | Where-Object { $counts[$_] -gt 0 } | Sort-Object -CaseSensitive)
+    if ($executionOrder.Count -ne $taskNames.Count) {
+        $blocked = @($taskNames | Where-Object { $counts[$_] -gt 0 } | Sort-Object -CaseSensitive)
         throw "Dependencies contain a cycle. Blocked tasks: $($blocked -join ', ')"
     }
     [ordered]@{ waves = $waves.ToArray(); executionOrder = $executionOrder.ToArray(); peakConcurrency = $peak }
 }
 
 try {
-    $payload = Get-Content -LiteralPath $InputPath -Raw | ConvertFrom-Json -AsHashtable
+    $jsonOptions = @{ AsHashtable = $true; NoEnumerate = $true }
+    if ($PSVersionTable.PSVersion -ge [version]'7.5') { $jsonOptions.DateKind = 'String' }
+    $payload = Get-Content -LiteralPath $InputPath -Raw | ConvertFrom-Json @jsonOptions
     if ($payload -isnot [System.Collections.IDictionary]) { throw 'Input must be a JSON object' }
     Invoke-Analysis $payload | ConvertTo-Json -Depth 30 -Compress
 } catch {
