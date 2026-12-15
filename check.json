@@ -18,5 +18,85 @@
         "Publish"
       ]
     ]
-  }
+  },
+  "edge_cases": [
+    {
+      "input": {
+        "tasks": {
+          "Draft": [],
+          "draft": [
+            "Draft",
+            "Draft"
+          ],
+          "review": [
+            "draft"
+          ]
+        }
+      },
+      "expected": {
+        "waves": [
+          [
+            "Draft"
+          ],
+          [
+            "draft"
+          ],
+          [
+            "review"
+          ]
+        ],
+        "executionOrder": [
+          {
+            "task": "Draft",
+            "wave": 1
+          },
+          {
+            "task": "draft",
+            "wave": 2
+          },
+          {
+            "task": "review",
+            "wave": 3
+          }
+        ],
+        "peakConcurrency": 1
+      }
+    },
+    {
+      "input": {
+        "tasks": {
+          "1": [],
+          "use": [
+            1
+          ]
+        }
+      },
+      "error": "missing or invalid prerequisite"
+    },
+    {
+      "input": {
+        "tasks": {
+          "A": [
+            "B"
+          ],
+          "B": [
+            "A"
+          ],
+          "C": [
+            "B"
+          ],
+          "D": []
+        }
+      },
+      "error": "Blocked tasks: A, B, C"
+    },
+    {
+      "input": {
+        "tasks": {
+          " ": []
+        }
+      },
+      "error": "nonblank name"
+    }
+  ]
 }

@@ -4,22 +4,50 @@ Set-StrictMode -Version Latest
 function Invoke-Analysis($data) {
     $tasks = $data['tasks']
     if ($tasks -isnot [System.Collections.IDictionary] -or $tasks.Count -eq 0) { throw 'Enter a nonempty task map' }
-    $remaining = [System.Collections.Generic.List[string]]::new()
+    $counts = [System.Collections.Generic.Dictionary[string,int]]::new([StringComparer]::Ordinal)
+    $dependents = [System.Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
     foreach ($task in $tasks.Keys) {
-        if ($tasks[$task] -isnot [array] -or @($tasks[$task] | Where-Object { $_ -cnotin $tasks.Keys }).Count) { throw 'A dependency is missing or invalid' }
-        $remaining.Add($task)
+        if ([string]::IsNullOrWhiteSpace($task) -or $tasks[$task] -isnot [array]) {
+            throw 'Every task needs a nonblank name and an array of prerequisites'
+        }
+        $counts.Add($task, 0)
+        $dependents.Add($task, [System.Collections.Generic.List[string]]::new())
     }
-    $done = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($task in $tasks.Keys) {
+        $prerequisites = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+        foreach ($dependency in $tasks[$task]) {
+            if ($dependency -isnot [string] -or !$counts.ContainsKey($dependency)) {
+                throw "Task '$task' has a missing or invalid prerequisite"
+            }
+            if ($prerequisites.Add($dependency)) { $dependents[$dependency].Add($task) }
+        }
+        $counts[$task] = $prerequisites.Count
+    }
+    $ready = [System.Collections.Generic.List[string]]::new()
+    foreach ($task in $tasks.Keys) {
+        if ($counts[$task] -eq 0) { $ready.Add($task) }
+    }
     $waves = [System.Collections.Generic.List[object]]::new()
-    while ($remaining.Count) {
-        $ready = @($remaining | Where-Object {
-            @($tasks[$_] | Where-Object { -not $done.Contains([string]$_) }).Count -eq 0
-        } | Sort-Object -CaseSensitive)
-        if (!$ready.Count) { throw 'Dependencies contain a cycle' }
-        $waves.Add($ready)
-        foreach ($item in $ready) { $null = $remaining.Remove($item); $null = $done.Add($item) }
+    $executionOrder = [System.Collections.Generic.List[object]]::new()
+    $peak = 0
+    while ($ready.Count) {
+        $wave = @($ready | Sort-Object -CaseSensitive)
+        $waves.Add($wave)
+        $peak = [Math]::Max($peak, $wave.Count)
+        $ready.Clear()
+        foreach ($task in $wave) {
+            $executionOrder.Add([ordered]@{ task = $task; wave = $waves.Count })
+            foreach ($dependent in $dependents[$task]) {
+                $counts[$dependent]--
+                if ($counts[$dependent] -eq 0) { $ready.Add($dependent) }
+            }
+        }
     }
-    @{ waves = $waves.ToArray() }
+    if ($executionOrder.Count -ne $counts.Count) {
+        $blocked = @($tasks.Keys | Where-Object { $counts[$_] -gt 0 } | Sort-Object -CaseSensitive)
+        throw "Dependencies contain a cycle. Blocked tasks: $($blocked -join ', ')"
+    }
+    [ordered]@{ waves = $waves.ToArray(); executionOrder = $executionOrder.ToArray(); peakConcurrency = $peak }
 }
 
 try {

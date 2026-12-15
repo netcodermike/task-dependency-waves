@@ -16,6 +16,8 @@ Replace `sample.json` with a JSON file following the same structure. The app pri
 
 Enter an object keyed by task names and list its prerequisites. Each wave contains tasks whose prerequisites are complete in earlier waves.
 
+Task names are case-sensitive. Repeating the same prerequisite has no effect. The report includes the one-based wave for each task and the maximum tasks ready in a single wave. If a cycle blocks execution, the error lists the tasks that remain blocked.
+
 ## Verify
 
 Run `python check.py` with Python 3.11 or newer after the build step when applicable. The check verifies the bundled scenario and confirms that an invalid input returns an error.
